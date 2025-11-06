@@ -1,3 +1,4 @@
+using System;
 using System.Text;
 using CampaignsApi.Data;
 using CampaignsApi.Validators;
@@ -17,9 +18,27 @@ builder.Services.AddControllers();
 builder.Services.AddFluentValidationAutoValidation();
 builder.Services.AddEndpointsApiExplorer();
 
-// Database
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? "Data Source=campaigns.db";
-builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlite(connectionString));
+// Database: allow switching provider via configuration
+// Configuration values:
+//   "Database": { "Provider": "Sqlite" }  // or "SqlServer"
+// Connection string taken from ConnectionStrings:DefaultConnection
+var dbProvider = builder.Configuration["Database:Provider"] ?? "Sqlite";
+var defaultConnection = builder.Configuration.GetConnectionString(builder.Configuration["Database:Provider"]!);
+
+if (dbProvider.Equals("SqlServer", StringComparison.OrdinalIgnoreCase))
+{
+    // Default SQL Server connection if none provided
+    var sqlServerConn = defaultConnection ?? "Server=localhost;Database=CampaignsDb;Trusted_Connection=True;TrustServerCertificate=True;";
+    builder.Services.AddDbContext<AppDbContext>(options => 
+        options.UseSqlServer(sqlServerConn)
+    );
+}
+else
+{
+    // Fallback to SQLite
+    var sqliteConn = defaultConnection ?? "Data Source=campaigns.db";
+    builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlite(sqliteConn));
+}
 
 // Validators
 builder.Services.AddValidatorsFromAssemblyContaining<CreateCampaignDtoValidator>();
